@@ -6,11 +6,12 @@ on:
     paths:
       - "linux-x0rzavi.toml"
       - "modprobed.db"
+      - "patches/**"
 
 jobs:
   build-cachyos-kernel:
     runs-on: ubuntu-latest
-    container: archlinux:base-devel
+    container: cachyos/cachyos-v3:latest
     permissions:
       contents: write
 
@@ -20,15 +21,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
-
-      - name: Transform Vanilla Arch into CachyOS (v3)
-        run: |
-          curl https://mirror.cachyos.org/cachyos-repo.tar.xz -o cachyos-repo.tar.xz
-          tar xvf cachyos-repo.tar.xz && cd cachyos-repo
-
-          pacman-key --init
-          sed -i 's/\bpacman -/pacman --noconfirm -/g' cachyos-repo.sh
-          ./cachyos-repo.sh
 
       - name: Install dependencies
         run: |
@@ -119,6 +111,7 @@ jobs:
       - name: Setup environment and apply custom name
         run: |
           source /home/builder/build_env.sh
+          export _localmodcfg_path=/home/builder/.config/modprobed.db
           sed -i "s/^pkgbase=.*/pkgbase=\"$CUSTOM_PKGBASE\"/" pkgbuilds/linux-cachyos/PKGBUILD
 
           # Inject the GitHub Run Number as the pkgrel so pacman always sees new builds as updates
@@ -126,60 +119,35 @@ jobs:
 
           chown -R builder:builder pkgbuilds
 
-      # - name: Prepare build environment and verify with a test compile
-      #   run: |
-      #     su - builder -c "
-      #       # Source environment to ensure _processor_opt='generic_v1' is active
-      #       source /home/builder/build_env.sh
-      #
-      #       export KCFLAGS=' -march=znver1'
-      #       export KCPPFLAGS=' -march=znver1'
-      #       export KBUILD_RUSTFLAGS=' -Ctarget-cpu=znver1'
-      #
-      #       cd $PWD/pkgbuilds/linux-cachyos
-      #
-      #       echo '=== Step 1: Downloading, extracting, and configuring kernel sources ==='
-      #       makepkg --syncdeps --noconfirm --nobuild
-      #
-      #       echo '=== Step 2: Locating the extracted kernel source tree ==='
-      #       SRCDIR=\$(dirname \$(find src/ -maxdepth 2 -name Makefile | head -n 1))
-      #       echo \"Kernel source directory: \$SRCDIR\"
-      #       cd \"\$SRCDIR\"
-      #
-      #       echo '=== Step 3: Compiling lib/find_bit.o using the kernel make setup ==='
-      #       make lib/find_bit.o V=1
-      #
-      #       echo '=== Step 4: Confirming applied flags in the hidden .cmd track-file ==='
-      #       if [ -f lib/.find_bit.o.cmd ]; then
-      #         echo 'Command line flags verified:'
-      #         grep -o 'march=[a-zA-Z0-9-]*' lib/.find_bit.o.cmd
-      #         cat lib/.find_bit.o.cmd
-      #       else
-      #         echo 'Tracking file lib/.find_bit.o.cmd missing'
-      #       fi
-      #     "
+          cp patches/*.patch pkgbuilds/linux-cachyos/
+          for p in patches/*.patch; do
+            printf 'source+=("%s")\nb2sums+=("SKIP")\n' "$(basename "$p")" >> pkgbuilds/linux-cachyos/PKGBUILD
+          done
 
       - name: Build the kernel (makepkg)
         run: |
-          # TODO: verify if actually znver1 optimized
           su - builder -s /bin/bash <<EOF
           set -euo pipefail
+          unset CI GITHUB_RUN_ID
           source /home/builder/build_env.sh
 
           export KCFLAGS="-march=znver1"
-          export KCPPFLAGS="-march=znver1"
-          export KBUILD_RUSTFLAGS="-Ctarget-cpu=znver1"
+          export KRUSTFLAGS="-Ctarget-cpu=znver1"
 
-          # Apply PGP key for verification
           gpg --keyserver keyserver.ubuntu.com --recv-keys \
             E18447AC260021D31F3FF6C4C8A2A4774B8B63C4 \
             E8B9AA39F054E30E8290D492C3C4820857F654FE
 
           cd "$GITHUB_WORKSPACE/pkgbuilds/linux-cachyos"
-
-          # This will now perfectly resolve dependencies using the v3 CachyOS toolchain!
-          makepkg --skipchecksums --syncdeps --noconfirm --cleanbuild
+          makepkg --syncdeps --noconfirm --cleanbuild
           EOF
+
+      # TODO: verify if actually znver1 optimized
+      - name: Verify znver1 flags
+        run: |
+          cmd=$(find pkgbuilds/linux-cachyos/src -path '*/kernel/sched/.core.o.cmd' | head -n1)
+          grep -o -- '-march=[^ ]*' "$cmd"
+          grep -q -- '-march=znver1' "$cmd"
 
       - name: Create Pacman Repository Database
         run: |
