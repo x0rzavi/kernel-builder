@@ -24,7 +24,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pacman -Syu --noconfirm --needed ccache python git sudo github-cli
+          pacman -Syu --noconfirm --needed ccache github-cli
 
           # Setup builder user
           useradd builder -m
@@ -96,6 +96,7 @@ jobs:
                           if toml_key == "cpu_opt_combo" and val == "native":
                               val = "generic_v3"
                           out.write(f"export {env_var}='{val}'\n")
+              out.write("export _localmodcfg_path='/home/builder/.config/modprobed.db'\n")
 
               if "custom_name_edit" in config:
                   name = config["custom_name_edit"].replace("$pkgbase", "linux-cachyos")
@@ -108,21 +109,23 @@ jobs:
           echo "Generated Build Environment:"
           cat /home/builder/build_env.sh
 
+      - name: Add custom patches
+        run: |
+          for p in patches/*.patch; do
+            [ -e "$p" ] || continue
+            cp "$p" pkgbuilds/linux-cachyos/
+            printf 'source+=("%s")\nb2sums+=("SKIP")\n' "$(basename "$p")" >> pkgbuilds/linux-cachyos/PKGBUILD
+          done
+
       - name: Setup environment and apply custom name
         run: |
           source /home/builder/build_env.sh
-          export _localmodcfg_path=/home/builder/.config/modprobed.db
           sed -i "s/^pkgbase=.*/pkgbase=\"$CUSTOM_PKGBASE\"/" pkgbuilds/linux-cachyos/PKGBUILD
 
           # Inject the GitHub Run Number as the pkgrel so pacman always sees new builds as updates
           sed -i "s/^pkgrel=.*/pkgrel=${{ github.run_number }}/" pkgbuilds/linux-cachyos/PKGBUILD
 
           chown -R builder:builder pkgbuilds
-
-          cp patches/*.patch pkgbuilds/linux-cachyos/
-          for p in patches/*.patch; do
-            printf 'source+=("%s")\nb2sums+=("SKIP")\n' "$(basename "$p")" >> pkgbuilds/linux-cachyos/PKGBUILD
-          done
 
       - name: Build the kernel (makepkg)
         run: |
