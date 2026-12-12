@@ -4,6 +4,7 @@ ac97_bus
 acpi_call
 acpi_cpufreq
 acpi_tad
+aead
 aesni_intel
 af_alg
 algif_hash
@@ -33,6 +34,7 @@ cls_cgroup
 cmac
 crypto_user
 dm_crypt
+dm_integrity
 dm_mod
 dm_zero
 drm_buddy
@@ -50,6 +52,7 @@ ext4
 fat
 ff_memless
 firmware_attributes_class
+gf128mul
 ghash_clmulni_intel
 gpu_sched
 hid_multitouch
@@ -126,6 +129,7 @@ nvme_core
 nvme_keyring
 overlay
 pcspkr
+phy_package
 pkcs8_key_parser
 platform_profile
 r8169
@@ -247,6 +251,7 @@ xt_LOG
 xt_mark
 xt_MASQUERADE
 xt_owner
+xt_recent
 xt_REDIRECT
 xt_set
 xt_tcpudp
