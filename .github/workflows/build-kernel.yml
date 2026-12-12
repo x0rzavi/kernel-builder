@@ -54,8 +54,6 @@ jobs:
         run: |
           git clone https://github.com/cachyos/linux-cachyos.git pkgbuilds
           cd pkgbuilds
-          git checkout --force master
-          git clean -fd
 
       - name: Parse TOML and Generate Environment
         run: |
