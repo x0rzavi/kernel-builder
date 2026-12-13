@@ -135,7 +135,7 @@ jobs:
 
           chown -R builder:builder pkgbuilds
 
-      - name: Build the kernel (makepkg)
+      - name: Build the kernel
         run: |
           su - builder -s /bin/bash <<EOF
           set -euo pipefail
@@ -159,7 +159,7 @@ jobs:
           grep -o -- '-march=[^ ]*' "$cmd"
           grep -q -- '-march=znver1' "$cmd"
 
-      - name: ccache stats
+      - name: Get ccache stats
         if: always()
         run: |
           lscpu | grep 'Model name'
