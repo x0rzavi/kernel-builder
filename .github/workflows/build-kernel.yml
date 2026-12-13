@@ -45,6 +45,16 @@ jobs:
           restore-keys: |
             ccache-kernel-
 
+      - name: Configure ccache
+        run: |
+          mkdir -p /home/builder/.config/ccache
+          cat > /home/builder/.config/ccache/ccache.conf <<EOF
+          cache_dir = ${{ env.CCACHE_DIR }}
+          max_size = 10G
+          EOF
+          chown -R builder:builder /home/builder/.config ${{ env.CCACHE_DIR }}
+          sudo -u builder ccache -z
+
       - name: Setup modprobed.db for localmodconfig
         run: |
           cp modprobed.db /home/builder/.config/modprobed.db
@@ -143,12 +153,17 @@ jobs:
           makepkg --syncdeps --noconfirm --cleanbuild
           EOF
 
-      # TODO: verify if actually znver1 optimized
       - name: Verify znver1 flags
         run: |
           cmd=$(find pkgbuilds/linux-cachyos/src -path '*/kernel/sched/.core.o.cmd' | head -n1)
           grep -o -- '-march=[^ ]*' "$cmd"
           grep -q -- '-march=znver1' "$cmd"
+
+      - name: ccache stats
+        if: always()
+        run: |
+          lscpu | grep 'Model name'
+          sudo -u builder ccache -s -v
 
       - name: Create Pacman Repository Database
         run: |
