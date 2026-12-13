@@ -1,4 +1,4 @@
-From 47d41d9d43a8b7fd16f627d6d7b1abb550bc348a Mon Sep 17 00:00:00 2001
+From c43ac06bdb92439c251be80c60e14b7edaebd094 Mon Sep 17 00:00:00 2001
 From: Avishek Sen <x0rzavi@gmail.com>
 Date: Sat, 12 Dec 2026 21:55:21 +0530
 Subject: [PATCH] ALSA: hda/realtek: Add mute LED quirk for HP Laptop
@@ -12,6 +12,7 @@ Confirmed on an HP 15s-gr0009au by toggling the COEF bit with
 hda-verb, then tested with the quirk applied on the same machine.
 
 Signed-off-by: Avishek Sen <x0rzavi@gmail.com>
+Cc: stable@vger.kernel.org
 ---
  sound/hda/codecs/realtek/alc269.c | 1 +
  1 file changed, 1 insertion(+)
