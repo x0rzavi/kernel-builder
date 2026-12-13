@@ -1,7 +1,6 @@
 842_compress
 842_decompress
 ac97_bus
-acpi_call
 acpi_cpufreq
 acpi_tad
 aead
@@ -141,7 +140,6 @@ rtw88_8821c
 rtw88_8821ce
 rtw88_core
 rtw88_pci
-ryzen_smu
 serio_raw
 serpent_avx2
 serpent_avx_x86_64
@@ -171,9 +169,11 @@ snd_intel_sdw_acpi
 snd_pci_acp3x
 snd_pci_acp5x
 snd_pci_acp6x
+snd_pci_acp7x
 snd_pci_ps
 snd_pcm
 snd_pcm_dmaengine
+snd_rawmidi
 snd_rn_pci_acp3x
 snd_rpl_pci_acp6x
 snd_seq
@@ -188,6 +188,7 @@ snd_sof
 snd_sof_amd_acp
 snd_sof_amd_acp63
 snd_sof_amd_acp70
+snd_sof_amd_acp7x
 snd_sof_amd_rembrandt
 snd_sof_amd_renoir
 snd_sof_amd_vangogh
@@ -195,6 +196,9 @@ snd_sof_pci
 snd_sof_utils
 snd_sof_xtensa_dsp
 snd_timer
+snd_ump
+snd_usb_audio
+snd_usbmidi_lib
 soundcore
 soundwire_amd
 soundwire_bus
@@ -213,6 +217,7 @@ twofish_generic
 twofish_x86_64
 twofish_x86_64_3way
 uas
+udp_diag
 udp_tunnel
 uhid
 uinput
@@ -250,10 +255,10 @@ xt_limit
 xt_LOG
 xt_mark
 xt_MASQUERADE
+xt_multiport
 xt_owner
 xt_recent
 xt_REDIRECT
 xt_set
 xt_tcpudp
-zenpower
 zram
