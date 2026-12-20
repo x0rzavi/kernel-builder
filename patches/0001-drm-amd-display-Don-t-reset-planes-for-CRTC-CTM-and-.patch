@@ -1,0 +1,50 @@
+From 36008ce8f4f17acc42d512afac2eb055184f83d8 Mon Sep 17 00:00:00 2001
+From: Avishek Sen <x0rzavi@gmail.com>
+Date: Sun, 20 Dec 2026 21:37:44 +0530
+Subject: [PATCH] drm/amd/display: Don't reset planes for CRTC CTM and regamma
+ changes
+
+Signed-off-by: Avishek Sen <x0rzavi@gmail.com>
+---
+ .../gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c    | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+index 83eb5a7a1..ba56e9076 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+@@ -6113,6 +6113,12 @@ STATIC_IFN_KUNIT int dm_update_crtc_state(struct amdgpu_display_manager *dm,
+ }
+ EXPORT_IF_KUNIT(dm_update_crtc_state);
+ 
++static bool is_legacy_gamma(const struct drm_crtc_state *crtc_state)
++{
++	return crtc_state->gamma_lut &&
++	drm_color_lut_size(crtc_state->gamma_lut) == MAX_COLOR_LEGACY_LUT_ENTRIES;
++}
++
+ STATIC_IFN_KUNIT bool should_reset_plane(struct drm_atomic_commit *state,
+ 					 struct drm_plane *plane,
+ 					 struct drm_plane_state *old_plane_state,
+@@ -6175,8 +6181,14 @@ STATIC_IFN_KUNIT bool should_reset_plane(struct drm_atomic_commit *state,
+ 		return true;
+ 	}
+ 
+-	/* CRTC Degamma changes currently require us to recreate planes. */
+-	if (new_crtc_state->color_mgmt_changed)
++	/*
++	 * Only CRTC degamma, and the sRGB degamma implied by a legacy-size
++	 * gamma LUT, are applied on the DC plane. CRTC CTM and regamma live
++	 * on the stream and are programmed through the fast update path.
++	 */
++	if (new_crtc_state->color_mgmt_changed &&
++	    (old_crtc_state->degamma_lut != new_crtc_state->degamma_lut ||
++	     is_legacy_gamma(old_crtc_state) != is_legacy_gamma(new_crtc_state)))
+ 		return true;
+ 
+ 	/*
+
+base-commit: e7b61e848adbfe70a19a9505852d853cd9c8ffde
+-- 
+2.56.1
+
