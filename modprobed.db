@@ -131,6 +131,9 @@ pcspkr
 phy_package
 pkcs8_key_parser
 platform_profile
+ppp_generic
+pppoe
+pppox
 r8169
 rapl
 realtek
@@ -146,6 +149,7 @@ serpent_avx_x86_64
 serpent_generic
 serpent_sse2_x86_64
 sg
+slhc
 snd
 snd_acp_config
 snd_acp_legacy_common
