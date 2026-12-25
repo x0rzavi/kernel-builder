@@ -1,0 +1,84 @@
+drm/amd/display: Use fast updates for CRTC color changes on DCN1
+
+Each CRTC CTM or gamma change is a full update on DCN1. That changes
+clocks, reprograms the whole pipe and sleeps until the next VUPDATE, so a
+night light fade drops to 30 fps. Commit 8ae9d73b3a31 ("drm/amd/display:
+Set enable_legacy_fast_update to false for DCN35/351") fixed the same
+problem on newer chips by switching off the legacy path. Do the same here.
+
+dcn10_program_pipe() only programs color state on a full update, so make
+it follow the color update flags too, like dcn20_program_pipe() does.
+Also stop sending unchanged plane color state for CRTC color changes, as
+that turns them into medium updates.
+
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+index c8fa52d82..614f24fcc 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+@@ -4004,7 +4004,11 @@ static void amdgpu_dm_commit_planes(struct drm_atomic_commit *state,
+ 					   new_plane_state);
+ 
+ 		bundle->surface_updates[planes_count].surface = dc_plane;
+-		if (new_pcrtc_state->color_mgmt_changed || new_plane_state->color_mgmt_changed) {
++		/*
++		 * CRTC color changes that affect the plane reset it, so its
++		 * color state can only differ here if the plane's own changed.
++		 */
++		if (new_plane_state->color_mgmt_changed) {
+ 			bundle->surface_updates[planes_count].gamma = &dc_plane->gamma_correction;
+ 			bundle->surface_updates[planes_count].in_transfer_func = &dc_plane->in_transfer_func;
+ 			bundle->surface_updates[planes_count].gamut_remap_matrix = &dc_plane->gamut_remap_matrix;
+diff --git a/drivers/gpu/drm/amd/display/dc/hwss/dcn10/dcn10_hwseq.c b/drivers/gpu/drm/amd/display/dc/hwss/dcn10/dcn10_hwseq.c
+index f7cffd6bf..529de2614 100644
+--- a/drivers/gpu/drm/amd/display/dc/hwss/dcn10/dcn10_hwseq.c
++++ b/drivers/gpu/drm/amd/display/dc/hwss/dcn10/dcn10_hwseq.c
+@@ -3146,7 +3146,9 @@ static void dcn10_update_dchubp_dpp(
+ 	size.surface_size = pipe_ctx->plane_res.scl_data.viewport;
+ 
+ 	if (plane_state->update_bits.full_update ||
+-		plane_state->update_bits.bpp_change)
++		plane_state->update_bits.bpp_change ||
++		plane_state->update_bits.input_csc_change ||
++		plane_state->update_bits.coeff_reduction_change)
+ 		dcn10_update_dpp(dpp, plane_state);
+ 
+ 	if (plane_state->update_bits.full_update ||
+@@ -3193,7 +3195,8 @@ static void dcn10_update_dchubp_dpp(
+ 			dc->hwss.set_cursor_sdr_white_level(pipe_ctx);
+ 	}
+ 
+-	if (plane_state->update_bits.full_update) {
++	if (plane_state->update_bits.full_update ||
++		plane_state->update_bits.gamut_remap_change) {
+ 		/*gamut remap*/
+ 		hwss_program_gamut_remap(pipe_ctx);
+ 
+@@ -3334,12 +3337,13 @@ void dcn10_program_pipe(
+ 		hwss_set_input_transfer_func(dc, pipe_ctx);
+ 
+ 	/* dcn10_translate_regamma_to_hw_format takes 750us to finish
+-	 * only do gamma programming for full update.
++	 * only do gamma programming for full update or when it changed.
+ 	 * TODO: This can be further optimized/cleaned up
+ 	 * Always call this for now since it does memcmp inside before
+ 	 * doing heavy calculation and programming
+ 	 */
+-	if (pipe_ctx->plane_state->update_bits.full_update)
++	if (pipe_ctx->plane_state->update_bits.full_update ||
++			pipe_ctx->stream->update_flags.bits.out_tf)
+ 		hwss_set_output_transfer_func(dc, pipe_ctx);
+ }
+ 
+diff --git a/drivers/gpu/drm/amd/display/dc/resource/dcn10/dcn10_resource.c b/drivers/gpu/drm/amd/display/dc/resource/dcn10/dcn10_resource.c
+index 37974c45b..20ac9af27 100644
+--- a/drivers/gpu/drm/amd/display/dc/resource/dcn10/dcn10_resource.c
++++ b/drivers/gpu/drm/amd/display/dc/resource/dcn10/dcn10_resource.c
+@@ -588,7 +588,7 @@ static const struct dc_debug_options debug_defaults_drv = {
+ };
+ 
+ static const struct dc_check_config config_defaults = {
+-		.enable_legacy_fast_update = true,
++		.enable_legacy_fast_update = false,
+ };
+ 
+ static void dcn10_dpp_destroy(struct dpp **dpp)
